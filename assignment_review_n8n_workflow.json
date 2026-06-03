@@ -1,0 +1,152 @@
+{
+  "name": "TEMED - Assignment Review - Create Bitrix Task",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "assignment-review/create-bitrix-task",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "b7e2df11-2b1f-42c2-a23b-d3118c5b8401",
+      "name": "Webhook - Create Assignment Review Task",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -760,
+        0
+      ],
+      "webhookId": "assignment-review-create-bitrix-task"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $json.body || $json;\n\nfunction text(value) {\n  return String(value ?? '').trim();\n}\n\nfunction num(value, fallback) {\n  const n = Number(value);\n  return Number.isFinite(n) && n > 0 ? n : fallback;\n}\n\nconst protocols = Array.isArray(input.protocols) ? input.protocols : [];\nconst batchId = text(input.batch_id);\nconst reviewUrl = text(input.review_url);\n\nif (!batchId) {\n  throw new Error('Не передан batch_id');\n}\nif (!reviewUrl) {\n  throw new Error('Не передан review_url');\n}\n\nconst title = text(input.task_title) || `Проверить назначения: пачка ${batchId} (${protocols.length})`;\nconst description = text(input.task_description) || [\n  '[B]Проверка назначений по первичным приемам[/B]',\n  '',\n  `Пачка: ${batchId}`,\n  `Количество приемов: ${protocols.length}`,\n  '',\n  `[URL=${reviewUrl}]Открыть страницу проверки[/URL]`,\n  '',\n  'Каждая оценка отправляется отдельно в Google-таблицу.',\n  'Когда отправлены все оценки по пачке, задача закроется автоматически.'\n].join('\\n');\n\nconst bitrixWebhookBaseUrl = text($env.BITRIX_WEBHOOK_BASE_URL) || text(input.bitrix_webhook_base_url);\nif (!bitrixWebhookBaseUrl) {\n  throw new Error('Не задан BITRIX_WEBHOOK_BASE_URL в env n8n или bitrix_webhook_base_url во входном payload');\n}\n\nconst tags = Array.isArray(input.task_tags) && input.task_tags.length\n  ? input.task_tags\n  : ['AI-разметка назначений'];\n\nreturn [{\n  json: {\n    batch_id: batchId,\n    token: text(input.token),\n    review_url: reviewUrl,\n    spreadsheet_id: text(input.spreadsheet_id),\n    bitrixWebhookBaseUrl: bitrixWebhookBaseUrl.replace(/\\/$/, ''),\n    responsibleId: num(input.responsible_bitrix_id, 72118),\n    createdBy: num(input.created_by, 72118),\n    groupId: num(input.bitrix_group_id, 130),\n    title,\n    description,\n    tags,\n    protocols_count: protocols.length\n  }\n}];"
+      },
+      "id": "56620841-a5d1-4e60-9c19-711e8665d76f",
+      "name": "Prepare Bitrix Task Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$json.bitrixWebhookBaseUrl + '/tasks.task.add.json'}}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { fields: { TITLE: $json.title, RESPONSIBLE_ID: $json.responsibleId, CREATED_BY: $json.createdBy, GROUP_ID: $json.groupId, DESCRIPTION: $json.description, DESCRIPTION_IN_BBCODE: 'Y', PRIORITY: 1, TAGS: $json.tags } } }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "45f9fc97-e133-4015-b8da-c03180cf344a",
+      "name": "Bitrix - tasks.task.add",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -280,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const prepared = $('Prepare Bitrix Task Payload').first().json;\nconst response = $json;\n\nfunction pickTaskId(data) {\n  if (!data) return '';\n  if (data.result?.task?.id) return String(data.result.task.id);\n  if (data.result?.task?.ID) return String(data.result.task.ID);\n  if (data.result?.id) return String(data.result.id);\n  if (data.result?.ID) return String(data.result.ID);\n  return '';\n}\n\nif (response.error) {\n  return [{ json: { ok: false, batch_id: prepared.batch_id, error: `${response.error} ${response.error_description || ''}`.trim(), raw: response } }];\n}\n\nconst taskId = pickTaskId(response);\nif (!taskId) {\n  return [{ json: { ok: false, batch_id: prepared.batch_id, error: 'Bitrix создал/вернул ответ без ID задачи', raw: response } }];\n}\n\nconst taskUrl = `https://kte.bitrix24.ru/company/personal/user/${prepared.createdBy}/tasks/task/view/${taskId}/`;\n\nreturn [{\n  json: {\n    ok: true,\n    batch_id: prepared.batch_id,\n    token: prepared.token,\n    task_id: taskId,\n    task_url: taskUrl,\n    review_url: prepared.review_url,\n    protocols_count: prepared.protocols_count\n  }\n}];"
+      },
+      "id": "a57c79b6-ac41-46f5-9dbb-716f1d943eb3",
+      "name": "Build Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -40,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{$json}}",
+        "options": {}
+      },
+      "id": "671bc5ac-3feb-48ff-90c4-8df2a8fc091f",
+      "name": "Respond to Apps Script",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        200,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook - Create Assignment Review Task": {
+      "main": [
+        [
+          {
+            "node": "Prepare Bitrix Task Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Bitrix Task Payload": {
+      "main": [
+        [
+          {
+            "node": "Bitrix - tasks.task.add",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bitrix - tasks.task.add": {
+      "main": [
+        [
+          {
+            "node": "Build Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Apps Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "c228cf2d-b362-4988-b2ad-90ed33aee2fe",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "temed-assignment-review-create-task",
+  "tags": [
+    {
+      "name": "TEMED"
+    },
+    {
+      "name": "Проверка назначений"
+    }
+  ]
+}

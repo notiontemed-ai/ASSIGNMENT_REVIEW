@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Проверка назначений</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1f2933;
+      --muted: #667085;
+      --border: #d9dee7;
+      --soft: #f8fafc;
+      --accent: #1f6feb;
+      --accent-soft: #eaf2ff;
+      --danger: #b42318;
+      --success: #067647;
+      --warning: #b54708;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .page {
+      max-width: 1560px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .topbar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 2px 8px rgba(16, 24, 40, 0.05);
+    }
+
+    .topbar h1 {
+      margin: 0 0 8px 0;
+      font-size: 24px;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--soft);
+      border-radius: 999px;
+      padding: 6px 10px;
+    }
+
+    .notice {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: var(--accent-soft);
+      border: 1px solid #c7dcff;
+      border-radius: 10px;
+      color: #173b72;
+      font-size: 14px;
+    }
+
+    .batch-progress {
+      margin-top: 12px;
+      height: 8px;
+      background: #edf1f7;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .batch-progress-inner {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.2s ease;
+    }
+
+    .case-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      margin-bottom: 18px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(16, 24, 40, 0.05);
+    }
+
+    .case-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      background: #fbfcfe;
+    }
+
+    .case-title {
+      font-weight: 700;
+      font-size: 17px;
+    }
+
+    .case-subtitle {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .case-status {
+      min-width: 220px;
+      text-align: right;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .case-status.saved { color: var(--success); font-weight: 700; }
+    .case-status.error { color: var(--danger); font-weight: 700; }
+
+    .case-grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 1.05fr) minmax(360px, 1.15fr) minmax(280px, 0.8fr);
+      gap: 0;
+    }
+
+    .column {
+      padding: 18px;
+      border-right: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    .column:last-child { border-right: 0; }
+
+    .column h2 {
+      margin: 0 0 12px 0;
+      font-size: 16px;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field-label {
+      font-size: 12px;
+      letter-spacing: .02em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .field-body {
+      white-space: pre-wrap;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      min-height: 40px;
+      font-size: 14px;
+    }
+
+    .assignments {
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 14px;
+    }
+
+    .assignment-line {
+      padding: 8px 0;
+      border-bottom: 1px solid #e6eaf0;
+    }
+
+    .assignment-line:last-child { border-bottom: 0; }
+
+    .no-assignments {
+      color: var(--warning);
+      font-weight: 700;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .total-line {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .choice-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .choice-btn {
+      border: 1px solid var(--border);
+      background: var(--soft);
+      color: var(--text);
+      padding: 11px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 700;
+      transition: all .12s ease;
+    }
+
+    .choice-btn:hover { border-color: var(--accent); }
+
+    .choice-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #0b4cb5;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 128px;
+      resize: vertical;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-family: inherit;
+      font-size: 14px;
+      background: #fff;
+    }
+
+    .submit-btn {
+      width: 100%;
+      margin-top: 12px;
+      border: 0;
+      background: var(--accent);
+      color: #fff;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .submit-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .save-info {
+      margin-top: 10px;
+      min-height: 20px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .save-info.ok { color: var(--success); font-weight: 700; }
+    .save-info.err { color: var(--danger); font-weight: 700; }
+
+    .loader, .error-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 2px 8px rgba(16, 24, 40, 0.05);
+    }
+
+    .error-box {
+      border-color: #fecdca;
+      background: #fff5f5;
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    @media (max-width: 1100px) {
+      .case-grid { grid-template-columns: 1fr; }
+      .column { border-right: 0; border-bottom: 1px solid var(--border); }
+      .column:last-child { border-bottom: 0; }
+      .case-header { flex-direction: column; }
+      .case-status { text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="topbar">
+      <h1>Проверка назначений</h1>
+      <div class="meta" id="batchMeta">
+        <span class="pill">Загрузка пачки…</span>
+      </div>
+      <div class="notice">
+        По каждому приему выберите «Верно» или «Есть вопросы» и отправьте оценку отдельно. Когда будут отправлены все оценки по пачке, задача Bitrix закроется автоматически.
+      </div>
+      <div class="batch-progress"><div class="batch-progress-inner" id="progressInner"></div></div>
+    </div>
+
+    <div id="content" class="loader">Загружаю данные…</div>
+  </div>
+
+  <script>
+    const TOKEN = '<?= token ?>';
+    const REVIEWER_NAME = '<?= reviewerName ?>';
+    const REVIEWER_BITRIX_USER_ID = '<?= reviewerBitrixUserId ?>';
+
+    let state = {
+      batch: null,
+      cases: [],
+      selected: {},
+      comments: {}
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!TOKEN) {
+        showError('В ссылке не передан token. Откройте страницу из задачи Bitrix.');
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(data => {
+          state.batch = data.batch;
+          state.cases = data.cases || [];
+
+          state.cases.forEach(item => {
+            if (item.saved_review && item.saved_review.evaluation) {
+              state.selected[item.protocol_key] = item.saved_review.evaluation;
+              state.comments[item.protocol_key] = item.saved_review.comment || '';
+            }
+          });
+
+          render();
+        })
+        .withFailureHandler(error => {
+          showError(error && error.message ? error.message : String(error));
+        })
+        .arGetAssignmentReviewBatchForClient(TOKEN);
+    });
+
+    function render() {
+      renderBatchMeta();
+      const root = document.getElementById('content');
+      if (!state.cases.length) {
+        root.className = 'loader';
+        root.textContent = 'В этой пачке нет приемов для проверки.';
+        return;
+      }
+
+      root.className = '';
+      root.innerHTML = state.cases.map((item, index) => renderCase(item, index)).join('');
+    }
+
+    function renderBatchMeta() {
+      const meta = document.getElementById('batchMeta');
+      const batch = state.batch || {};
+      const submitted = Number(batch.submitted_count || countLocalReviewed());
+      const expected = Number(batch.expected_count || state.cases.length || 0);
+      const pct = expected ? Math.min(100, Math.round(submitted / expected * 100)) : 0;
+
+      document.getElementById('progressInner').style.width = pct + '%';
+
+      meta.innerHTML = [
+        pill('Пачка: ' + escapeHtml(batch.batch_id || '—')),
+        pill('Оценок отправлено: ' + submitted + ' / ' + expected),
+        pill('Статус: ' + escapeHtml(batch.status || '—')),
+        batch.task_url ? '<a class="pill" target="_blank" href="' + escapeAttr(batch.task_url) + '">Открыть задачу Bitrix</a>' : ''
+      ].filter(Boolean).join('');
+    }
+
+    function renderCase(item, index) {
+      const key = item.protocol_key;
+      const selected = state.selected[key] || '';
+      const comment = state.comments[key] !== undefined ? state.comments[key] : (item.saved_review ? item.saved_review.comment || '' : '');
+      const statusClass = item.reviewed ? 'case-status saved' : 'case-status';
+      const statusText = item.reviewed
+        ? 'Оценка уже отправлена: ' + escapeHtml(item.saved_review.submitted_at || '')
+        : 'Оценка еще не отправлена';
+
+      return `
+        <section class="case-card" id="case-${escapeAttr(key)}">
+          <div class="case-header">
+            <div>
+              <div class="case-title">${index + 1}. ${escapeHtml(item.patient || 'Пациент не указан')}</div>
+              <div class="case-subtitle">
+                Дата приема: ${escapeHtml(item.date_reception || '—')} · Врач: ${escapeHtml(item.doctor || '—')} · КлиентКод: ${escapeHtml(item.client_code || '—')}
+              </div>
+            </div>
+            <div class="${statusClass}" id="status-${escapeAttr(key)}">${statusText}</div>
+          </div>
+
+          <div class="case-grid">
+            <div class="column">
+              <h2>Протокол</h2>
+              ${field('Жалобы', item.complaints)}
+              ${field('Текущий статус пациента', item.current_status)}
+              ${field('Данные МРТ исследования', item.mri_data)}
+              ${field('Запрос пациента', item.patient_request)}
+              ${field('Ожидаемый результат, сроки', item.expected_result)}
+            </div>
+
+            <div class="column">
+              <h2>План назначений</h2>
+              ${renderAssignments(item)}
+            </div>
+
+            <div class="column">
+              <h2>Оценка</h2>
+              <div class="choice-group">
+                <button type="button" class="choice-btn ${selected === 'Верно' ? 'active' : ''}" onclick="selectEvaluation('${escapeJs(key)}', 'Верно')">Верно</button>
+                <button type="button" class="choice-btn ${selected === 'Есть вопросы' ? 'active' : ''}" onclick="selectEvaluation('${escapeJs(key)}', 'Есть вопросы')">Есть вопросы</button>
+              </div>
+              <div class="field-label">Комментарий</div>
+              <textarea id="comment-${escapeAttr(key)}" oninput="state.comments['${escapeJs(key)}'] = this.value" placeholder="Если есть вопросы — кратко напишите, что именно не так с назначением.">${escapeHtml(comment)}</textarea>
+              <button type="button" class="submit-btn" id="submit-${escapeAttr(key)}" onclick="submitReview('${escapeJs(key)}')">Отправить оценку</button>
+              <div class="save-info" id="save-${escapeAttr(key)}"></div>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderAssignments(item) {
+      if (item.assignment_match_status !== 'matched') {
+        return '<div class="no-assignments">Нет назначений</div>';
+      }
+
+      const lines = item.assignment_summary_lines || [];
+      const body = lines.map(line => '<div class="assignment-line">' + escapeHtml(line) + '</div>').join('');
+      return '<div class="assignments">' + body + '</div>';
+    }
+
+    function field(label, value) {
+      return `
+        <div class="field">
+          <div class="field-label">${escapeHtml(label)}</div>
+          <div class="field-body">${escapeHtml(value || 'Не заполнено')}</div>
+        </div>
+      `;
+    }
+
+    function selectEvaluation(protocolKey, value) {
+      state.selected[protocolKey] = value;
+      render();
+      setTimeout(() => {
+        const card = document.getElementById('case-' + cssEscape(protocolKey));
+        if (card) card.scrollIntoView({ block: 'nearest' });
+      }, 0);
+    }
+
+    function submitReview(protocolKey) {
+      const evaluation = state.selected[protocolKey] || '';
+      const commentEl = document.getElementById('comment-' + protocolKey);
+      const comment = commentEl ? commentEl.value : (state.comments[protocolKey] || '');
+      const saveEl = document.getElementById('save-' + protocolKey);
+      const statusEl = document.getElementById('status-' + protocolKey);
+      const submitBtn = document.getElementById('submit-' + protocolKey);
+
+      if (!evaluation) {
+        saveEl.className = 'save-info err';
+        saveEl.textContent = 'Выберите «Верно» или «Есть вопросы».';
+        return;
+      }
+
+      submitBtn.disabled = true;
+      saveEl.className = 'save-info';
+      saveEl.textContent = 'Отправляю оценку…';
+
+      google.script.run
+        .withSuccessHandler(result => {
+          submitBtn.disabled = false;
+          saveEl.className = 'save-info ok';
+          saveEl.textContent = 'Оценка отправлена в Google-таблицу: ' + (result.submitted_at || '');
+          statusEl.className = 'case-status saved';
+          statusEl.textContent = 'Оценка отправлена: ' + (result.submitted_at || '');
+
+          const item = state.cases.find(x => x.protocol_key === protocolKey);
+          if (item) {
+            item.reviewed = true;
+            item.saved_review = {
+              evaluation: evaluation,
+              comment: comment,
+              submitted_at: result.submitted_at || ''
+            };
+          }
+          if (state.batch) {
+            state.batch.submitted_count = result.submitted_count;
+            state.batch.expected_count = result.expected_count;
+            if (result.batch_completed) state.batch.status = 'completed';
+          }
+          renderBatchMeta();
+
+          if (result.batch_completed) {
+            saveEl.textContent += result.task_closed ? ' · Пачка завершена, задача Bitrix закрыта.' : ' · Пачка завершена.';
+          }
+        })
+        .withFailureHandler(error => {
+          submitBtn.disabled = false;
+          saveEl.className = 'save-info err';
+          saveEl.textContent = error && error.message ? error.message : String(error);
+        })
+        .arSubmitAssignmentReviewFromClient({
+          token: TOKEN,
+          protocol_key: protocolKey,
+          evaluation: evaluation,
+          comment: comment,
+          reviewer_name: REVIEWER_NAME,
+          reviewer_bitrix_user_id: REVIEWER_BITRIX_USER_ID
+        });
+    }
+
+    function countLocalReviewed() {
+      return state.cases.filter(item => item.reviewed).length;
+    }
+
+    function pill(text) {
+      return '<span class="pill">' + text + '</span>';
+    }
+
+    function showError(message) {
+      const root = document.getElementById('content');
+      root.className = 'error-box';
+      root.textContent = message;
+      document.getElementById('batchMeta').innerHTML = '<span class="pill">Ошибка загрузки</span>';
+    }
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function escapeAttr(value) {
+      return escapeHtml(value).replace(/`/g, '&#096;');
+    }
+
+    function escapeJs(value) {
+      return String(value == null ? '' : value)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/\n/g, '\\n')
+        .replace(/\r/g, '\\r');
+    }
+
+    function cssEscape(value) {
+      if (window.CSS && CSS.escape) return CSS.escape(value);
+      return String(value).replace(/[^a-zA-Z0-9_-]/g, '\\$&');
+    }
+  </script>
+</body>
+</html>
