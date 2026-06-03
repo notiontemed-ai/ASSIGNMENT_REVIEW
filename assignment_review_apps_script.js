@@ -493,6 +493,7 @@ function arBuildN8nTaskPayload_(ss, values, idx, rowIndexes, batchId, token, rev
     batch_id: batchId,
     token: token,
     review_url: reviewUrl,
+    bitrix_webhook_base_url: arGetRequiredProperty_(AR_PROP_BITRIX_WEBHOOK_BASE_URL),
     responsible_bitrix_id: Number(responsibleId || AR_DEFAULT_RESPONSIBLE_BITRIX_ID),
     created_by: AR_DEFAULT_RESPONSIBLE_BITRIX_ID,
     bitrix_group_id: Number(arGetOptionalProperty_(AR_PROP_BITRIX_GROUP_ID) || AR_DEFAULT_BITRIX_GROUP_ID),
