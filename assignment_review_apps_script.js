@@ -23,7 +23,7 @@ const AR_BASE_PROTOCOLS_SHEET = 'База приемов';
 const AR_BATCHES_SHEET = 'Пачки проверки назначений';
 const AR_RESULTS_SHEET = 'Результат проверки назначений';
 
-const AR_BATCH_SIZE = 30;
+const AR_BATCH_SIZE = 10;
 const AR_REVIEW_VERSION = 'assignment_review_v1';
 
 const AR_PROP_N8N_TASK_WEBHOOK_URL = 'N8N_ASSIGNMENT_REVIEW_TASK_WEBHOOK_URL';
