@@ -181,12 +181,61 @@
       font-size: 14px;
     }
 
-    .assignment-line {
-      padding: 8px 0;
-      border-bottom: 1px solid #e6eaf0;
+    .assignment-standard {
+      margin-top: 10px;
     }
 
-    .assignment-line:last-child { border-bottom: 0; }
+    .assignment-standard:first-child {
+      margin-top: 0;
+    }
+
+    .assignment-standard-title {
+      font-weight: 600;
+      margin: 10px 0 4px;
+    }
+
+    .assignment-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 4px;
+      margin-bottom: 6px;
+    }
+
+    .assignment-table td {
+      border: none;
+      padding: 3px 6px;
+      vertical-align: top;
+    }
+
+    .assignment-table td:nth-child(1) {
+      width: 55%;
+    }
+
+    .assignment-table td:nth-child(2) {
+      width: 12%;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .assignment-table td:nth-child(3),
+    .assignment-table td:nth-child(4) {
+      width: 16%;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .assignment-standard-total {
+      font-size: 12px;
+      opacity: 0.75;
+      text-align: right;
+      margin-bottom: 6px;
+    }
+
+    .assignment-total {
+      margin-top: 10px;
+      text-align: right;
+      font-weight: 600;
+    }
 
     .no-assignments {
       color: var(--warning);
@@ -403,10 +452,10 @@
             <div class="column">
               <h2>Протокол</h2>
               ${field('Жалобы', item.complaints)}
-              ${field('Текущий статус пациента', item.current_status)}
-              ${field('Данные МРТ исследования', item.mri_data)}
               ${field('Запрос пациента', item.patient_request)}
               ${field('Ожидаемый результат, сроки', item.expected_result)}
+              ${field('Текущий статус пациента', item.current_status)}
+              ${field('Данные МРТ исследования', item.mri_data)}
             </div>
 
             <div class="column">
@@ -435,9 +484,44 @@
         return '<div class="no-assignments">Нет назначений</div>';
       }
 
-      const lines = item.assignment_summary_lines || [];
-      const body = lines.map(line => '<div class="assignment-line">' + escapeHtml(line) + '</div>').join('');
-      return '<div class="assignments">' + body + '</div>';
+      return '<div class="assignments">' + renderAssignmentSummary(item) + '</div>';
+    }
+
+    function renderAssignmentSummary(caseItem) {
+      const groups = Array.isArray(caseItem.assignment_summary_groups)
+        ? caseItem.assignment_summary_groups
+        : [];
+
+      if (!groups.length) {
+        return '<div class="no-assignments">Нет назначений</div>';
+      }
+
+      const html = groups.map(group => {
+        const rows = Array.isArray(group.rows) ? group.rows : [];
+
+        const tableRows = rows.map(row => {
+          return [
+            '<tr>',
+            '<td>' + escapeHtml(row.nomenclature) + '</td>',
+            '<td>' + escapeHtml(row.count) + ' шт</td>',
+            '<td>' + escapeHtml(row.priceFormatted) + '</td>',
+            '<td>' + escapeHtml(row.totalFormatted) + '</td>',
+            '</tr>'
+          ].join('');
+        }).join('');
+
+        return [
+          '<div class="assignment-standard">',
+          '<div class="assignment-standard-title">' + escapeHtml(group.standard) + '</div>',
+          '<table class="assignment-table"><tbody>',
+          tableRows,
+          '</tbody></table>',
+          '<div class="assignment-standard-total">Итого по стандарту: ' + escapeHtml(group.totalFormatted) + '</div>',
+          '</div>'
+        ].join('');
+      }).join('');
+
+      return html + '<div class="assignment-total">Итого: ' + escapeHtml(caseItem.assignment_total_formatted) + '</div>';
     }
 
     function field(label, value) {
