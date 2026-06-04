@@ -125,8 +125,12 @@ function arAddAssignmentReviewMenuItems_(menu) {
     .addSeparator()
     .addItem('Проверка назначений: создать/проверить служебные листы', 'arEnsureAssignmentReviewSheets')
     .addItem('Проверка назначений: импортировать исходные данные', 'arImportAssignmentReviewSources')
-    .addItem('Проверка назначений: создать задачи пачками по 30', 'arCreateAssignmentReviewTasks')
-    .addItem('Проверка назначений: полный цикл', 'arRunAssignmentReviewFullCycle');
+    .addSeparator()
+    .addItem('Проверка назначений: создать задачу на одну пачку', 'arCreateOneAssignmentReviewTask')
+    .addItem('Проверка назначений: обработать все пачки', 'arCreateAllAssignmentReviewTasks')
+    .addSeparator()
+    .addItem('Проверка назначений: полный цикл — одна пачка', 'arRunAssignmentReviewOneBatchCycle')
+    .addItem('Проверка назначений: полный цикл — все пачки', 'arRunAssignmentReviewFullCycle');
 }
 
 /**
@@ -151,7 +155,12 @@ function arDoGet(e) {
 
 function arRunAssignmentReviewFullCycle() {
   arImportAssignmentReviewSources();
-  arCreateAssignmentReviewTasks();
+  arCreateAllAssignmentReviewTasks();
+}
+
+function arRunAssignmentReviewOneBatchCycle() {
+  arImportAssignmentReviewSources();
+  arCreateOneAssignmentReviewTask();
 }
 
 function arEnsureAssignmentReviewSheets() {
@@ -335,16 +344,37 @@ function arImportProtocols_(ss, sourceSheet) {
   };
 }
 
+function arCreateOneAssignmentReviewTask() {
+  const result = arCreateAssignmentReviewTasksCore_(1);
+  SpreadsheetApp.getUi().alert(arFormatAssignmentTaskCreationSummary_(result));
+}
+
+function arCreateAllAssignmentReviewTasks() {
+  const result = arCreateAssignmentReviewTasksCore_(null);
+  SpreadsheetApp.getUi().alert(arFormatAssignmentTaskCreationSummary_(result));
+}
+
 function arCreateAssignmentReviewTasks() {
+  arCreateAllAssignmentReviewTasks();
+}
+
+function arCreateAssignmentReviewTasksCore_(maxBatches) {
   const ss = SpreadsheetApp.getActive();
   const baseSheet = arEnsureSheetWithHeaders_(ss, AR_BASE_PROTOCOLS_SHEET, AR_PROTOCOL_SERVICE_HEADERS);
   const batchSheet = arEnsureSheetWithHeaders_(ss, AR_BATCHES_SHEET, AR_BATCH_HEADERS);
   arEnsureSheetWithHeaders_(ss, AR_RESULTS_SHEET, AR_RESULT_HEADERS);
 
+  const emptyResult = {
+    candidateRows: 0,
+    chunksToProcess: 0,
+    createdBatches: 0,
+    createdTasks: 0,
+    failedBatches: 0
+  };
+
   const values = baseSheet.getDataRange().getValues();
   if (values.length < 2) {
-    SpreadsheetApp.getUi().alert('В "' + AR_BASE_PROTOCOLS_SHEET + '" нет приемов для постановки задач.');
-    return;
+    return emptyResult;
   }
 
   const headers = values[0].map(String);
@@ -367,13 +397,12 @@ function arCreateAssignmentReviewTasks() {
     candidateRowIndexes.push(r);
   }
 
-  if (!candidateRowIndexes.length) {
-    SpreadsheetApp.getUi().alert('Нет приемов без пачки проверки.');
-    return;
+  let chunks = arChunkArray_(candidateRowIndexes, AR_BATCH_SIZE);
+  if (maxBatches !== null && maxBatches !== undefined) {
+    chunks = chunks.slice(0, Number(maxBatches));
   }
 
   const now = new Date();
-  const chunks = arChunkArray_(candidateRowIndexes, AR_BATCH_SIZE);
   const batchRowsToAppend = [];
 
   let createdBatches = 0;
@@ -444,13 +473,24 @@ function arCreateAssignmentReviewTasks() {
     batchSheet.getRange(batchSheet.getLastRow() + 1, 1, batchRowsToAppend.length, AR_BATCH_HEADERS.length).setValues(batchRowsToAppend);
   }
 
-  SpreadsheetApp.getUi().alert([
+  return {
+    candidateRows: candidateRowIndexes.length,
+    chunksToProcess: chunks.length,
+    createdBatches: createdBatches,
+    createdTasks: createdTasks,
+    failedBatches: failedBatches
+  };
+}
+
+function arFormatAssignmentTaskCreationSummary_(result) {
+  return [
     'Создание задач проверки назначений завершено.',
-    'Найдено приемов без пачки: ' + candidateRowIndexes.length,
-    'Создано пачек: ' + createdBatches,
-    'Создано задач Bitrix: ' + createdTasks,
-    'Ошибок пачек: ' + failedBatches
-  ].join('\n'));
+    'Найдено приемов без пачки: ' + (result.candidateRows || 0),
+    'Пачек выбрано к обработке: ' + (result.chunksToProcess || 0),
+    'Создано пачек: ' + (result.createdBatches || 0),
+    'Создано задач Bitrix: ' + (result.createdTasks || 0),
+    'Ошибок пачек: ' + (result.failedBatches || 0)
+  ].join('\n');
 }
 
 function arBuildN8nTaskPayload_(ss, values, idx, rowIndexes, batchId, token, reviewUrl, responsibleId) {
@@ -570,6 +610,7 @@ function arGetAssignmentReviewBatchForClient(token) {
         assignment_match_status: assignmentSummary.matchStatus,
         assignment_summary_lines: assignmentSummary.lines,
         assignment_summary_text: assignmentSummary.summaryText,
+        assignment_summary_groups: assignmentSummary.groups || [],
         assignment_total: assignmentSummary.total,
         assignment_total_formatted: arFormatMoney_(assignmentSummary.total),
         assignment_uids: assignmentSummary.uids,
@@ -900,7 +941,8 @@ function arBuildAssignmentSummaryForProtocol_(protocolRow, assignmentRows) {
       lines: ['Нет назначений'],
       summaryText: 'Нет назначений',
       total: 0,
-      rawRows: []
+      rawRows: [],
+      groups: []
     };
   }
 
@@ -918,7 +960,8 @@ function arBuildAssignmentSummaryForProtocol_(protocolRow, assignmentRows) {
       lines: ['Нет назначений'],
       summaryText: 'Нет назначений',
       total: 0,
-      rawRows: []
+      rawRows: [],
+      groups: []
     };
   }
 
@@ -930,52 +973,94 @@ function arBuildAssignmentSummaryForProtocol_(protocolRow, assignmentRows) {
 
   const visibleMatched = matched.filter(row => {
     const nomenclature = String(row['Номенклатура'] || '').trim();
-    return !/сеанс/i.test(nomenclature);
+    return nomenclature && !arIsTechnicalSessionNomenclature_(nomenclature);
   });
 
-  if (!visibleMatched.length) {
+  if (visibleMatched.length === 0) {
     return {
       matchStatus: 'matched',
       uids: Object.keys(uidsMap).sort(),
       lines: ['Нет назначений'],
       summaryText: 'Нет назначений',
       total: 0,
-      rawRows: matched
+      rawRows: matched,
+      groups: []
     };
   }
 
-  const grouped = {};
+  const groupedByStandard = {};
 
   visibleMatched.forEach(row => {
-    const nomenclature = String(row['Номенклатура'] || '').trim() || 'Без названия';
-    const standard = String(row['Стандарт лечения'] || '').trim();
+    const standard = String(row['Стандарт лечения'] || '').trim() || 'Без стандарта лечения';
+    const rawNomenclature = String(row['Номенклатура'] || '').trim();
+    const cleanedNomenclature = arCleanNomenclatureForDisplay_(rawNomenclature);
+    const nomenclature = cleanedNomenclature || rawNomenclature || 'Без названия';
     const price = arParseMoney_(row['Цена']);
-    const key = [nomenclature, standard, price].join('||');
+    const rowKey = nomenclature + '||' + price;
 
-    if (!grouped[key]) {
-      grouped[key] = {
-        nomenclature,
-        standard,
+    if (!groupedByStandard[standard]) {
+      groupedByStandard[standard] = {};
+    }
+
+    if (!groupedByStandard[standard][rowKey]) {
+      groupedByStandard[standard][rowKey] = {
+        nomenclature: nomenclature,
         count: 0,
-        price,
+        price: price,
         total: 0
       };
     }
 
-    grouped[key].count++;
-    grouped[key].total += price;
+    groupedByStandard[standard][rowKey].count++;
+    groupedByStandard[standard][rowKey].total += price;
   });
 
+  const groups = [];
   const lines = [];
   let total = 0;
 
-  Object.keys(grouped).sort().forEach(key => {
-    const item = grouped[key];
-    const title = item.standard ? item.nomenclature + ' | ' + item.standard : item.nomenclature;
+  Object.keys(groupedByStandard).sort().forEach(standard => {
+    const rowsMap = groupedByStandard[standard];
+    const rows = [];
+    let groupTotal = 0;
 
-    total += item.total;
-    const unit = item.count ? item.total / item.count : 0;
-    lines.push(title + ' — ' + item.count + ' шт × ' + arFormatMoney_(unit) + ' = ' + arFormatMoney_(item.total));
+    Object.keys(rowsMap).sort().forEach(key => {
+      const item = rowsMap[key];
+      groupTotal += item.total;
+
+      rows.push({
+        nomenclature: item.nomenclature,
+        count: item.count,
+        price: item.price,
+        priceFormatted: arFormatMoney_(item.price),
+        total: item.total,
+        totalFormatted: arFormatMoney_(item.total)
+      });
+    });
+
+    total += groupTotal;
+
+    groups.push({
+      standard: standard,
+      rows: rows,
+      total: groupTotal,
+      totalFormatted: arFormatMoney_(groupTotal)
+    });
+
+    lines.push(standard);
+    rows.forEach(item => {
+      lines.push(
+        item.nomenclature +
+        ' — ' +
+        item.count +
+        ' шт × ' +
+        item.priceFormatted +
+        ' = ' +
+        item.totalFormatted
+      );
+    });
+    lines.push('Итого по стандарту: ' + arFormatMoney_(groupTotal));
+    lines.push('');
   });
 
   lines.push('Итого: ' + arFormatMoney_(total));
@@ -983,11 +1068,22 @@ function arBuildAssignmentSummaryForProtocol_(protocolRow, assignmentRows) {
   return {
     matchStatus: 'matched',
     uids: Object.keys(uidsMap).sort(),
-    lines,
-    summaryText: lines.join('\n'),
-    total,
-    rawRows: matched
+    lines: lines,
+    summaryText: lines.join('\n').trim(),
+    total: total,
+    rawRows: matched,
+    groups: groups
   };
+}
+
+function arIsTechnicalSessionNomenclature_(value) {
+  return /сеанс/i.test(String(value || ''));
+}
+
+function arCleanNomenclatureForDisplay_(value) {
+  return String(value || '')
+    .replace(/\s*\|.*$/u, '')
+    .trim();
 }
 
 function arCountReviewedCases_(cases) {
