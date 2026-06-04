@@ -173,6 +173,54 @@
       font-size: 14px;
     }
 
+    .protocol-field {
+      margin-bottom: 12px;
+    }
+
+    .protocol-field-title {
+      font-weight: 600;
+      font-size: 12px;
+      color: #374151;
+      margin-bottom: 4px;
+    }
+
+    .protocol-text {
+      font-size: 13px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      min-height: 40px;
+    }
+
+    .protocol-text.collapsed {
+      display: -webkit-box;
+      -webkit-line-clamp: 6;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .protocol-text.expanded {
+      display: block;
+      overflow: visible;
+    }
+
+    .toggle-text-button {
+      margin-top: 4px;
+      border: none;
+      background: none;
+      color: #2563eb;
+      cursor: pointer;
+      padding: 0;
+      font-size: 12px;
+    }
+
+    .toggle-text-button:hover {
+      text-decoration: underline;
+    }
+
     .assignments {
       background: var(--soft);
       border: 1px solid var(--border);
@@ -408,6 +456,7 @@
 
       root.className = '';
       root.innerHTML = state.cases.map((item, index) => renderCase(item, index)).join('');
+      initCollapsibleProtocolTexts(root);
     }
 
     function renderBatchMeta() {
@@ -436,6 +485,15 @@
         ? 'Оценка уже отправлена: ' + escapeHtml(item.saved_review.submitted_at || '')
         : 'Оценка еще не отправлена';
 
+      const protocolHtml = [
+        renderProtocolField('Жалобы', item.complaints, key + '_complaints'),
+        renderProtocolField('Запрос пациента', item.patient_request, key + '_patient_request'),
+        renderProtocolField('Ожидаемый результат, сроки', item.expected_result, key + '_expected_result'),
+        renderProtocolField('Анамнез заболевания', item.anamnesis, key + '_anamnesis'),
+        renderProtocolField('Текущий статус пациента', item.current_status, key + '_current_status'),
+        renderProtocolField('Данные МРТ исследования', item.mri_data, key + '_mri_data')
+      ].join('');
+
       return `
         <section class="case-card" id="case-${escapeAttr(key)}">
           <div class="case-header">
@@ -450,12 +508,8 @@
 
           <div class="case-grid">
             <div class="column">
-              <h2>Протокол</h2>
-              ${field('Жалобы', item.complaints)}
-              ${field('Запрос пациента', item.patient_request)}
-              ${field('Ожидаемый результат, сроки', item.expected_result)}
-              ${field('Текущий статус пациента', item.current_status)}
-              ${field('Данные МРТ исследования', item.mri_data)}
+              <h2>Из протокола</h2>
+              ${protocolHtml}
             </div>
 
             <div class="column">
@@ -524,13 +578,50 @@
       return html + '<div class="assignment-total">Итого: ' + escapeHtml(caseItem.assignment_total_formatted) + '</div>';
     }
 
-    function field(label, value) {
-      return `
-        <div class="field">
-          <div class="field-label">${escapeHtml(label)}</div>
-          <div class="field-body">${escapeHtml(value || 'Не заполнено')}</div>
-        </div>
-      `;
+    function renderProtocolField(title, value, fieldKey) {
+      const text = String(value || '').trim() || 'Не заполнено';
+      const safeTitle = escapeHtml(title);
+      const safeText = escapeHtml(text);
+      const safeFieldKey = escapeAttr(fieldKey);
+
+      return [
+        '<div class="protocol-field">',
+          '<div class="protocol-field-title">' + safeTitle + '</div>',
+          '<div class="protocol-text collapsed" data-collapsible-text="' + safeFieldKey + '">' + safeText + '</div>',
+          '<button type="button" class="toggle-text-button" data-toggle-text="' + safeFieldKey + '" style="display:none;">Показать полностью</button>',
+        '</div>'
+      ].join('');
+    }
+
+    function initCollapsibleProtocolTexts(root) {
+      const scope = root || document;
+      const buttons = scope.querySelectorAll('.toggle-text-button');
+
+      buttons.forEach(button => {
+        const field = button.closest('.protocol-field');
+        const textEl = field ? field.querySelector('.protocol-text') : null;
+
+        if (!textEl) return;
+
+        requestAnimationFrame(() => {
+          const isOverflowing = textEl.scrollHeight > textEl.clientHeight + 2;
+          button.style.display = isOverflowing ? '' : 'none';
+        });
+
+        button.addEventListener('click', () => {
+          const expanded = textEl.classList.contains('expanded');
+
+          if (expanded) {
+            textEl.classList.remove('expanded');
+            textEl.classList.add('collapsed');
+            button.textContent = 'Показать полностью';
+          } else {
+            textEl.classList.remove('collapsed');
+            textEl.classList.add('expanded');
+            button.textContent = 'Свернуть';
+          }
+        });
+      });
     }
 
     function selectEvaluation(protocolKey, value) {
