@@ -923,17 +923,34 @@ function arBuildAssignmentSummaryForProtocol_(protocolRow, assignmentRows) {
   }
 
   const uidsMap = {};
-  const grouped = {};
-
   matched.forEach(row => {
     const uid = String(row['УИД'] || row['assignment_uid'] || '').trim();
     if (uid) uidsMap[uid] = true;
+  });
 
+  const visibleMatched = matched.filter(row => {
+    const nomenclature = String(row['Номенклатура'] || '').trim();
+    return !/сеанс/i.test(nomenclature);
+  });
+
+  if (!visibleMatched.length) {
+    return {
+      matchStatus: 'matched',
+      uids: Object.keys(uidsMap).sort(),
+      lines: ['Нет назначений'],
+      summaryText: 'Нет назначений',
+      total: 0,
+      rawRows: matched
+    };
+  }
+
+  const grouped = {};
+
+  visibleMatched.forEach(row => {
     const nomenclature = String(row['Номенклатура'] || '').trim() || 'Без названия';
     const standard = String(row['Стандарт лечения'] || '').trim();
     const price = arParseMoney_(row['Цена']);
-    const isTechnicalSession = /сеанс/i.test(nomenclature);
-    const key = [nomenclature, standard, isTechnicalSession ? 'session' : price].join('||');
+    const key = [nomenclature, standard, price].join('||');
 
     if (!grouped[key]) {
       grouped[key] = {
@@ -941,13 +958,12 @@ function arBuildAssignmentSummaryForProtocol_(protocolRow, assignmentRows) {
         standard,
         count: 0,
         price,
-        total: 0,
-        isTechnicalSession
+        total: 0
       };
     }
 
     grouped[key].count++;
-    if (!isTechnicalSession) grouped[key].total += price;
+    grouped[key].total += price;
   });
 
   const lines = [];
@@ -956,11 +972,6 @@ function arBuildAssignmentSummaryForProtocol_(protocolRow, assignmentRows) {
   Object.keys(grouped).sort().forEach(key => {
     const item = grouped[key];
     const title = item.standard ? item.nomenclature + ' | ' + item.standard : item.nomenclature;
-
-    if (item.isTechnicalSession) {
-      lines.push(title + ' — ' + item.count + ' шт');
-      return;
-    }
 
     total += item.total;
     const unit = item.count ? item.total / item.count : 0;
